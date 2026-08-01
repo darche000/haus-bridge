@@ -2,7 +2,6 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
-#include "HAL/PlatformFilemanager.h"
 #include "Misc/FileHelper.h"
 
 bool FHAUSModelParser::ParseFile(const FString& FilePath, FHAUSModelData& OutModel)
@@ -26,224 +25,297 @@ bool FHAUSModelParser::ParseString(const FString& JsonString, FHAUSModelData& Ou
         return false;
     }
 
-    // Metadata
-    if (TSharedPtr<FJsonObject> Meta = Root->GetObjectField(TEXT("metadata")))
+    OutModel.Name = Root->GetStringField(TEXT("name"));
+    OutModel.Units = Root->GetStringField(TEXT("units"));
+    OutModel.Up = Root->GetStringField(TEXT("up"));
+
+    // Bounds
+    const TSharedPtr<FJsonObject>* BoundsObj;
+    if (Root->TryGetObjectField(TEXT("bounds"), BoundsObj))
     {
-        OutModel.Generator = Meta->GetStringField(TEXT("generator"));
-    }
-
-    // Geometries
-    if (!ParseGeometries(Root, OutModel.Geometries))
-        return false;
-
-    // Materials
-    if (!ParseMaterials(Root, OutModel.Materials))
-        return false;
-
-    // Scene graph
-    if (TSharedPtr<FJsonObject> Obj = Root->GetObjectField(TEXT("object")))
-    {
-        if (!ParseObject(Obj, OutModel.Root))
-            return false;
-    }
-
-    UE_LOG(LogTemp, Log, TEXT("HAUS: Parsed %d geometries, %d materials"),
-        OutModel.Geometries.Num(), OutModel.Materials.Num());
-    return true;
-}
-
-bool FHAUSModelParser::ParseGeometries(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSGeometryData>& OutGeos)
-{
-    const TArray<TSharedPtr<FJsonValue>>* GeosArr;
-    if (!Root->TryGetArrayField(TEXT("geometries"), GeosArr))
-        return true;
-
-    for (const auto& GeoVal : *GeosArr)
-    {
-        const TSharedPtr<FJsonObject>* GeoObj;
-        if (!GeoVal->TryGetObject(GeoObj)) continue;
-
-        FHAUSGeometryData Geo;
-        Geo.UUID = (*GeoObj)->GetStringField(TEXT("uuid"));
-
-        const TSharedPtr<FJsonObject>* DataObj;
-        if ((*GeoObj)->TryGetObjectField(TEXT("data"), DataObj))
+        const TArray<TSharedPtr<FJsonValue>>* MinArr;
+        const TArray<TSharedPtr<FJsonValue>>* MaxArr;
+        if ((*BoundsObj)->TryGetArrayField(TEXT("min"), MinArr) && MinArr->Num() >= 3)
         {
-            const TSharedPtr<FJsonObject>* Attrs;
-            if ((*DataObj)->TryGetObjectField(TEXT("attributes"), Attrs))
-            {
-                // Positions
-                const TSharedPtr<FJsonObject>* PosObj;
-                if ((*Attrs)->TryGetObjectField(TEXT("position"), PosObj))
-                {
-                    TArray<float> Floats;
-                    if (ParseAttributeFloatArray(*PosObj, Floats))
-                    {
-                        Geo.Positions.Reserve(Floats.Num() / 3);
-                        for (int32 i = 0; i + 2 < Floats.Num(); i += 3)
-                        {
-                            // Three.js Y-up → Unreal Z-up: swap Y and Z, scale cm
-                            Geo.Positions.Add(FVector3f(Floats[i] * 100.0f, Floats[i + 2] * 100.0f, Floats[i + 1] * 100.0f));
-                        }
-                    }
-                }
-
-                // Normals
-                const TSharedPtr<FJsonObject>* NormObj;
-                if ((*Attrs)->TryGetObjectField(TEXT("normal"), NormObj))
-                {
-                    TArray<float> Floats;
-                    if (ParseAttributeFloatArray(*NormObj, Floats))
-                    {
-                        Geo.Normals.Reserve(Floats.Num() / 3);
-                        for (int32 i = 0; i + 2 < Floats.Num(); i += 3)
-                        {
-                            Geo.Normals.Add(FVector3f(Floats[i], Floats[i + 2], Floats[i + 1]));
-                        }
-                    }
-                }
-
-                // UVs
-                const TSharedPtr<FJsonObject>* UVObj;
-                if ((*Attrs)->TryGetObjectField(TEXT("uv"), UVObj))
-                {
-                    TArray<float> Floats;
-                    if (ParseAttributeFloatArray(*UVObj, Floats))
-                    {
-                        Geo.UVs.Reserve(Floats.Num() / 2);
-                        for (int32 i = 0; i + 1 < Floats.Num(); i += 2)
-                        {
-                            Geo.UVs.Add(FVector2f(Floats[i], Floats[i + 1]));
-                        }
-                    }
-                }
-            }
-
-            // Index
-            const TSharedPtr<FJsonObject>* IndexObj;
-            if ((*DataObj)->TryGetObjectField(TEXT("index"), IndexObj))
-            {
-                TArray<float> Floats;
-                if (ParseAttributeFloatArray(*IndexObj, Floats))
-                {
-                    Geo.Indices.Reserve(Floats.Num());
-                    for (float F : Floats)
-                    {
-                        Geo.Indices.Add(static_cast<uint32>(F));
-                    }
-                }
-            }
+            OutModel.BoundsMin = FVector((*MinArr)[0]->AsNumber(), (*MinArr)[1]->AsNumber(), (*MinArr)[2]->AsNumber());
         }
-
-        OutGeos.Add(MoveTemp(Geo));
+        if ((*BoundsObj)->TryGetArrayField(TEXT("max"), MaxArr) && MaxArr->Num() >= 3)
+        {
+            OutModel.BoundsMax = FVector((*MaxArr)[0]->AsNumber(), (*MaxArr)[1]->AsNumber(), (*MaxArr)[2]->AsNumber());
+        }
     }
+
+    if (!ParseMaterials(Root, OutModel.Materials)) return false;
+    if (!ParseParts(Root, OutModel.Parts)) return false;
+    if (!ParseSpaces(Root, OutModel.Spaces)) return false;
+    if (!ParseOpenings(Root, OutModel.Openings)) return false;
+    if (!ParseLevels(Root, OutModel.Levels)) return false;
+
+    UE_LOG(LogTemp, Log, TEXT("HAUS: Parsed '%s' — %d parts, %d materials, %d spaces, %d openings, %d levels"),
+        *OutModel.Name, OutModel.Parts.Num(), OutModel.Materials.Num(),
+        OutModel.Spaces.Num(), OutModel.Openings.Num(), OutModel.Levels.Num());
     return true;
 }
 
 bool FHAUSModelParser::ParseMaterials(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSMaterialData>& OutMats)
 {
-    const TArray<TSharedPtr<FJsonValue>>* MatsArr;
-    if (!Root->TryGetArrayField(TEXT("materials"), MatsArr))
+    const TSharedPtr<FJsonObject>* MatsObj;
+    if (!Root->TryGetObjectField(TEXT("materials"), MatsObj))
         return true;
 
-    for (const auto& MatVal : *MatsArr)
+    for (const auto& Pair : (*MatsObj)->Values)
     {
         const TSharedPtr<FJsonObject>* MatObj;
-        if (!MatVal->TryGetObject(MatObj)) continue;
+        if (!Pair.Value->TryGetObject(MatObj)) continue;
 
         FHAUSMaterialData Mat;
-        Mat.UUID = (*MatObj)->GetStringField(TEXT("uuid"));
+        Mat.Key = Pair.Key;
         Mat.Name = (*MatObj)->GetStringField(TEXT("name"));
+        Mat.Color = HexToLinearColor((*MatObj)->GetStringField(TEXT("colour")));
 
-        const TArray<TSharedPtr<FJsonValue>>* ColorArr;
-        if ((*MatObj)->TryGetArrayField(TEXT("color"), ColorArr))
-        {
-            if (ColorArr->Num() >= 3)
-            {
-                Mat.Color = FLinearColor(
-                    (*ColorArr)[0]->AsNumber(),
-                    (*ColorArr)[1]->AsNumber(),
-                    (*ColorArr)[2]->AsNumber()
-                );
-            }
-        }
-
-        Mat.Metalness = (*MatObj)->GetNumberField(TEXT("metalness"));
-        Mat.Roughness = (*MatObj)->GetNumberField(TEXT("roughness"));
-
-        if ((*MatObj)->HasField(TEXT("opacity")))
-            Mat.Opacity = (*MatObj)->GetNumberField(TEXT("opacity"));
-
-        if ((*MatObj)->HasField(TEXT("side")))
-            Mat.bDoubleSided = (*MatObj)->GetStringField(TEXT("side")) == TEXT("DoubleSide");
+        if ((*MatObj)->HasField(TEXT("transparent")))
+            Mat.bTransparent = (*MatObj)->GetBoolField(TEXT("transparent"));
 
         OutMats.Add(MoveTemp(Mat));
     }
     return true;
 }
 
-bool FHAUSModelParser::ParseObject(const TSharedPtr<FJsonObject>& Obj, FHAUSMeshNode& OutNode)
+bool FHAUSModelParser::ParseParts(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSPartData>& OutParts)
 {
-    OutNode.Name = Obj->GetStringField(TEXT("name"));
-    OutNode.GeometryUUID = Obj->GetStringField(TEXT("geometry"));
-    OutNode.MaterialUUID = Obj->GetStringField(TEXT("material"));
+    const TArray<TSharedPtr<FJsonValue>>* PartsArr;
+    if (!Root->TryGetArrayField(TEXT("parts"), PartsArr))
+        return true;
 
-    // Transform
-    const TArray<TSharedPtr<FJsonValue>>* PosArr;
-    if (Obj->TryGetArrayField(TEXT("position"), PosArr) && PosArr->Num() >= 3)
-    {
-        FVector Pos((*PosArr)[0]->AsNumber() * 100.0f, (*PosArr)[2]->AsNumber() * 100.0f, (*PosArr)[1]->AsNumber() * 100.0f);
-        OutNode.Transform.SetLocation(Pos);
-    }
+    OutParts.Reserve(PartsArr->Num());
 
-    const TArray<TSharedPtr<FJsonValue>>* ScaleArr;
-    if (Obj->TryGetArrayField(TEXT("scale"), ScaleArr) && ScaleArr->Num() >= 3)
+    for (const auto& PartVal : *PartsArr)
     {
-        FVector Scale((*ScaleArr)[0]->AsNumber(), (*ScaleArr)[2]->AsNumber(), (*ScaleArr)[1]->AsNumber());
-        OutNode.Transform.SetScale3D(Scale);
-    }
+        const TSharedPtr<FJsonObject>* PartObj;
+        if (!PartVal->TryGetObject(PartObj)) continue;
 
-    // UserData
-    const TSharedPtr<FJsonObject>* UserDataObj;
-    if (Obj->TryGetObjectField(TEXT("userData"), UserDataObj))
-    {
-        for (const auto& Pair : (*UserDataObj)->Values)
+        FHAUSPartData Part;
+        Part.ID = (*PartObj)->GetStringField(TEXT("id"));
+        Part.Name = (*PartObj)->GetStringField(TEXT("name"));
+        Part.Layer = (*PartObj)->GetStringField(TEXT("layer"));
+        Part.Role = (*PartObj)->GetStringField(TEXT("role"));
+        Part.MaterialKey = (*PartObj)->GetStringField(TEXT("material"));
+
+        // Positions
+        const TArray<TSharedPtr<FJsonValue>>* PosArr;
+        if ((*PartObj)->TryGetArrayField(TEXT("positions"), PosArr))
         {
-            OutNode.UserData.Add(Pair.Key, Pair.Value->AsString());
-        }
-    }
-
-    // Children
-    const TArray<TSharedPtr<FJsonValue>>* ChildrenArr;
-    if (Obj->TryGetArrayField(TEXT("children"), ChildrenArr))
-    {
-        for (const auto& ChildVal : *ChildrenArr)
-        {
-            const TSharedPtr<FJsonObject>* ChildObj;
-            if (ChildVal->TryGetObject(ChildObj))
+            TArray<float> Floats;
+            if (ParseFloatArray(PosArr, Floats))
             {
-                FHAUSMeshNode Child;
-                if (ParseObject(*ChildObj, Child))
+                Part.Positions.Reserve(Floats.Num() / 3);
+                for (int32 i = 0; i + 2 < Floats.Num(); i += 3)
                 {
-                    OutNode.Children.Add(MoveTemp(Child));
+                    Part.Positions.Add(FVector(
+                        static_cast<double>(Floats[i]),
+                        static_cast<double>(Floats[i + 1]),
+                        static_cast<double>(Floats[i + 2])
+                    ));
                 }
             }
         }
-    }
 
+        // Indices
+        const TArray<TSharedPtr<FJsonValue>>* IdxArr;
+        if ((*PartObj)->TryGetArrayField(TEXT("indices"), IdxArr))
+        {
+            TArray<float> Floats;
+            if (ParseFloatArray(IdxArr, Floats))
+            {
+                Part.Indices.Reserve(Floats.Num());
+                for (float F : Floats)
+                    Part.Indices.Add(static_cast<uint32>(F));
+            }
+        }
+
+        // Edges
+        const TArray<TSharedPtr<FJsonValue>>* EdgeArr;
+        if ((*PartObj)->TryGetArrayField(TEXT("edges"), EdgeArr))
+        {
+            TArray<float> Floats;
+            if (ParseFloatArray(EdgeArr, Floats))
+            {
+                Part.Edges.Reserve(Floats.Num() / 3);
+                for (int32 i = 0; i + 2 < Floats.Num(); i += 3)
+                {
+                    Part.Edges.Add(FVector(Floats[i], Floats[i + 1], Floats[i + 2]));
+                }
+            }
+        }
+
+        // Metadata
+        const TSharedPtr<FJsonObject>* MetaObj;
+        if ((*PartObj)->TryGetObjectField(TEXT("meta"), MetaObj))
+        {
+            if ((*MetaObj)->HasField(TEXT("profile")))
+                Part.Profile = (*MetaObj)->GetStringField(TEXT("profile"));
+            if ((*MetaObj)->HasField(TEXT("length")))
+                Part.Length = (*MetaObj)->GetNumberField(TEXT("length"));
+            if ((*MetaObj)->HasField(TEXT("mass")))
+                Part.Mass = (*MetaObj)->GetNumberField(TEXT("mass"));
+            if ((*MetaObj)->HasField(TEXT("tag")))
+                Part.SteelTag = (*MetaObj)->GetStringField(TEXT("tag"));
+            if ((*MetaObj)->HasField(TEXT("family")))
+                Part.Family = (*MetaObj)->GetStringField(TEXT("family"));
+            if ((*MetaObj)->HasField(TEXT("standard")))
+                Part.Standard = (*MetaObj)->GetStringField(TEXT("standard"));
+        }
+
+        OutParts.Add(MoveTemp(Part));
+    }
     return true;
 }
 
-bool FHAUSModelParser::ParseAttributeFloatArray(const TSharedPtr<FJsonObject>& AttrObj, TArray<float>& OutArray)
+bool FHAUSModelParser::ParseSpaces(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSSpaceData>& OutSpaces)
 {
-    const TArray<TSharedPtr<FJsonValue>>* Arr;
-    if (!AttrObj->TryGetArrayField(TEXT("array"), Arr))
-        return false;
+    const TArray<TSharedPtr<FJsonValue>>* SpacesArr;
+    if (!Root->TryGetArrayField(TEXT("spaces"), SpacesArr))
+        return true;
 
-    OutArray.Reserve(Arr->Num());
-    for (const auto& Val : *Arr)
+    for (const auto& SpaceVal : *SpacesArr)
     {
-        OutArray.Add(Val->AsNumber());
+        const TSharedPtr<FJsonObject>* SpaceObj;
+        if (!SpaceVal->TryGetObject(SpaceObj)) continue;
+
+        FHAUSSpaceData Space;
+        Space.ID = (*SpaceObj)->GetStringField(TEXT("id"));
+        Space.Name = (*SpaceObj)->GetStringField(TEXT("name"));
+        Space.Kind = (*SpaceObj)->GetStringField(TEXT("kind"));
+        Space.Level = (*SpaceObj)->GetNumberField(TEXT("level"));
+        Space.FFL = (*SpaceObj)->GetNumberField(TEXT("ffl"));
+        Space.Ceiling = (*SpaceObj)->GetNumberField(TEXT("ceiling"));
+        Space.bOutdoor = (*SpaceObj)->GetBoolField(TEXT("outdoor"));
+
+        const TArray<TSharedPtr<FJsonValue>>* FootArr;
+        if ((*SpaceObj)->TryGetArrayField(TEXT("footprint"), FootArr))
+        {
+            TArray<double> Doubles;
+            if (ParseDoubleArray(FootArr, Doubles))
+            {
+                Space.Footprint.Reserve(Doubles.Num() / 2);
+                for (int32 i = 0; i + 1 < Doubles.Num(); i += 2)
+                {
+                    Space.Footprint.Add(FVector2D(Doubles[i], Doubles[i + 1]));
+                }
+            }
+        }
+
+        OutSpaces.Add(MoveTemp(Space));
     }
+    return true;
+}
+
+bool FHAUSModelParser::ParseOpenings(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSOpeningData>& OutOpenings)
+{
+    const TArray<TSharedPtr<FJsonValue>>* OpenArr;
+    if (!Root->TryGetArrayField(TEXT("openings"), OpenArr))
+        return true;
+
+    for (const auto& OpenVal : *OpenArr)
+    {
+        const TSharedPtr<FJsonObject>* OpenObj;
+        if (!OpenVal->TryGetObject(OpenObj)) continue;
+
+        FHAUSOpeningData Opening;
+        Opening.ID = (*OpenObj)->GetStringField(TEXT("id"));
+        Opening.Kind = (*OpenObj)->GetStringField(TEXT("kind"));
+        Opening.Width = (*OpenObj)->GetNumberField(TEXT("width"));
+        Opening.Height = (*OpenObj)->GetNumberField(TEXT("height"));
+        Opening.Sill = (*OpenObj)->GetNumberField(TEXT("sill"));
+        Opening.Head = (*OpenObj)->GetNumberField(TEXT("head"));
+
+        const TSharedPtr<FJsonObject>* CentreObj;
+        if ((*OpenObj)->TryGetObjectField(TEXT("centre"), CentreObj))
+        {
+            Opening.Centre = FVector(
+                (*CentreObj)->GetNumberField(TEXT("x")),
+                (*CentreObj)->GetNumberField(TEXT("y")),
+                (*CentreObj)->GetNumberField(TEXT("z"))
+            );
+        }
+
+        const TSharedPtr<FJsonObject>* NormalObj;
+        if ((*OpenObj)->TryGetObjectField(TEXT("normal"), NormalObj))
+        {
+            Opening.Normal = FVector(
+                (*NormalObj)->GetNumberField(TEXT("x")),
+                (*NormalObj)->GetNumberField(TEXT("y")),
+                (*NormalObj)->GetNumberField(TEXT("z"))
+            );
+        }
+
+        OutOpenings.Add(MoveTemp(Opening));
+    }
+    return true;
+}
+
+bool FHAUSModelParser::ParseLevels(const TSharedPtr<FJsonObject>& Root, TArray<FHAUSLevelData>& OutLevels)
+{
+    const TArray<TSharedPtr<FJsonValue>>* LevelsArr;
+    if (!Root->TryGetArrayField(TEXT("levels"), LevelsArr))
+        return true;
+
+    for (const auto& LevelVal : *LevelsArr)
+    {
+        const TSharedPtr<FJsonObject>* LevelObj;
+        if (!LevelVal->TryGetObject(LevelObj)) continue;
+
+        FHAUSLevelData Level;
+        Level.Index = (*LevelObj)->GetNumberField(TEXT("index"));
+        Level.Name = (*LevelObj)->GetStringField(TEXT("name"));
+        Level.FFL = (*LevelObj)->GetNumberField(TEXT("ffl"));
+        Level.CeilingHeight = (*LevelObj)->GetNumberField(TEXT("ceilingHeight"));
+
+        OutLevels.Add(MoveTemp(Level));
+    }
+    return true;
+}
+
+FLinearColor FHAUSModelParser::HexToLinearColor(const FString& Hex)
+{
+    FString Clean = Hex.Replace(TEXT("#"), TEXT(""));
+    if (Clean.Len() < 6) return FLinearColor::White;
+
+    // Manual hex parse — FParse::HexNumber API changed in UE 5.8
+    auto HexByte = [](const FString& Str, int32 Offset) -> uint8
+    {
+        uint8 Result = 0;
+        for (int32 i = 0; i < 2; i++)
+        {
+            TCHAR C = FChar::ToUpper(Str[Offset + i]);
+            Result <<= 4;
+            if (C >= '0' && C <= '9') Result |= (C - '0');
+            else if (C >= 'A' && C <= 'F') Result |= (C - 'A' + 10);
+        }
+        return Result;
+    };
+
+    float R = HexByte(Clean, 0) / 255.0f;
+    float G = HexByte(Clean, 2) / 255.0f;
+    float B = HexByte(Clean, 4) / 255.0f;
+
+    return FLinearColor(R, G, B);
+}
+
+bool FHAUSModelParser::ParseFloatArray(const TArray<TSharedPtr<FJsonValue>>* Arr, TArray<float>& Out)
+{
+    if (!Arr) return false;
+    Out.Reserve(Arr->Num());
+    for (const auto& Val : *Arr)
+        Out.Add(Val->AsNumber());
+    return true;
+}
+
+bool FHAUSModelParser::ParseDoubleArray(const TArray<TSharedPtr<FJsonValue>>* Arr, TArray<double>& Out)
+{
+    if (!Arr) return false;
+    Out.Reserve(Arr->Num());
+    for (const auto& Val : *Arr)
+        Out.Add(Val->AsNumber());
     return true;
 }

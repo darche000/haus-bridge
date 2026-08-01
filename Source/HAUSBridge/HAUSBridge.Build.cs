@@ -12,9 +12,7 @@ public class HAUSBridge : ModuleRules
             "Engine",
             "Json",
             "JsonUtilities",
-            "MeshDescription",
-            "StaticMeshDescription",
-            "MeshConversion"
+            "ProceduralMeshComponent"
         });
 
         PrivateDependencyModuleNames.AddRange(new string[] {

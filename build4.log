@@ -1,0 +1,131 @@
+Running AutomationTool...
+Using bundled DotNet SDK version: 10.0 win-x64
+Starting AutomationTool...
+Parsing command line: BuildPlugin -Plugin=C:\Users\User\repos\haus-bridge\HAUSBridge.uplugin -TargetPlatforms=Win64 -Package=C:\Users\User\repos\haus-bridge\Intermediate\Build
+Initializing script modules...
+Total script module initialization time: 0.18 s.
+Using C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe
+Executing commands...
+Copying 89 file(s) using max 64 thread(s)
+Reading plugin from C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Plugins\HAUSBridge\HAUSBridge.uplugin...
+Building plugin for host platforms: Win64
+Running: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" UnrealEditor Win64 Development -Project="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\HostProject.uproject" -plugin="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Plugins\HAUSBridge\HAUSBridge.uplugin" -noubtmakefiles -manifest="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealEditor-Win64-Development.xml" -nohotreload -log="C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealEditor-Win64-Development.txt"
+Log file: C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealEditor-Win64-Development.txt
+Determining max actions to execute in parallel (16 physical cores, 24 logical cores)
+  Executing up to 16 processes, one per physical core
+UbaServer - Listening on 0.0.0.0:1345
+Creating makefile for UnrealEditor (no existing makefile)
+C:\Program Files\Epic Games\UE_5.8\Engine\Source\Editor\SwarmInterface\SwarmInterface.Build.cs: warning: Referenced directory 'C:\Program Files (x86)\Windows Kits\10\lib\um\x64' does not exist.
+UHT compiled-in object format Default
+Writing manifest to C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealEditor-Win64-Development.xml
+Building UnrealEditor...
+===== Toolchain Information =====
+Using ISPC compiler (C:\Program Files\Epic Games\UE_5.8\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35224 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from HAUSBridge unity file: HAUSBridgeModule.cpp, HAUSBuildingActor.cpp, HAUSFileWatcher.cpp, HAUSMaterialMapper.cpp, HAUSMeshBuilder.cpp, HAUSModelParser.cpp
+[Adaptive Build] Excluded from HAUSBridgeEditor unity file: HAUSBridgeEditorModule.cpp, SHAUSImportPanel.cpp
+=================================
+Using Unreal Build Accelerator local executor to run 18 action(s)
+  CPU 16 physical cores, 24 logical cores
+  Memory 63.83 GB physical, 27.9 GB/63.83 GB committed
+  UBA Storage capacity 40 GB
+[1/18] Compile Resource [x64] Default.rc2
+[2/18] Compile Resource [x64] Default.rc2
+[3/18] Compile [x64] SharedPCH.UnrealEd.Cpp20.cpp
+[4/18] Compile [x64] Module.HAUSBridgeEditor.cpp
+[5/18] Compile [x64] HAUSBridgeModule.cpp
+[6/18] Compile [x64] HAUSFileWatcher.cpp
+[7/18] Compile [x64] HAUSMeshBuilder.cpp
+[8/18] Compile [x64] HAUSMaterialMapper.cpp
+[9/18] Compile [x64] HAUSBuildingActor.cpp
+[10/18] Compile [x64] Module.HAUSBridge.cpp
+[11/18] Compile [x64] HAUSBridgeEditorModule.cpp
+[12/18] Compile [x64] HAUSModelParser.cpp
+[13/18] Link [x64] UnrealEditor-HAUSBridge.lib
+[14/18] Link [x64] UnrealEditor-HAUSBridge.dll
+[15/18] Compile [x64] SHAUSImportPanel.cpp
+[16/18] Link [x64] UnrealEditor-HAUSBridgeEditor.lib
+[17/18] Link [x64] UnrealEditor-HAUSBridgeEditor.dll
+[18/18] WriteMetadata UnrealEditor.target [NoUba]
+
+Total time in Unreal Build Accelerator local executor: 39.15 seconds
+Output binary: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe
+
+Result: Succeeded
+Total execution time: 50.50 seconds
+Trace written to file C:\Users\User\AppData\Local\UnrealBuildTool\Trace.uba with size 12.1kb
+Took 51.07s to run dotnet.exe, ExitCode=0
+Building plugin for target platforms: Win64
+Running: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" UnrealGame Win64 Development -Project="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\HostProject.uproject" -plugin="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Plugins\HAUSBridge\HAUSBridge.uplugin" -noubtmakefiles -manifest="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealGame-Win64-Development.xml" -nohotreload -log="C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealGame-Win64-Development.txt"
+Log file: C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealGame-Win64-Development.txt
+Determining max actions to execute in parallel (16 physical cores, 24 logical cores)
+  Executing up to 16 processes, one per physical core
+UbaServer - Listening on 0.0.0.0:1345
+Creating makefile for UnrealGame (no existing makefile)
+UHT compiled-in object format Default
+Writing manifest to C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealGame-Win64-Development.xml
+Building UnrealGame...
+===== Toolchain Information =====
+Using ISPC compiler (C:\Program Files\Epic Games\UE_5.8\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35224 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from HAUSBridge unity file: HAUSBridgeModule.cpp, HAUSBuildingActor.cpp, HAUSFileWatcher.cpp, HAUSMaterialMapper.cpp, HAUSMeshBuilder.cpp, HAUSModelParser.cpp
+=================================
+Using Unreal Build Accelerator local executor to run 7 action(s)
+  CPU 16 physical cores, 24 logical cores
+  Memory 63.83 GB physical, 27.31 GB/63.83 GB committed
+  UBA Storage capacity 40 GB
+[1/7] Compile [x64] HAUSFileWatcher.cpp
+[2/7] Compile [x64] HAUSBridgeModule.cpp
+[3/7] Compile [x64] HAUSModelParser.cpp
+[4/7] Compile [x64] Module.HAUSBridge.cpp
+[5/7] Compile [x64] HAUSMeshBuilder.cpp
+[6/7] Compile [x64] HAUSMaterialMapper.cpp
+[7/7] Compile [x64] HAUSBuildingActor.cpp
+
+Total time in Unreal Build Accelerator local executor: 8.49 seconds
+Output binary: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealGame.exe
+
+Result: Succeeded
+Total execution time: 11.15 seconds
+Trace written to file C:\Users\User\AppData\Local\UnrealBuildTool\Trace.uba with size 6.7kb
+Took 11.39s to run dotnet.exe, ExitCode=0
+Running: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" UnrealGame Win64 Shipping -Project="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\HostProject.uproject" -plugin="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Plugins\HAUSBridge\HAUSBridge.uplugin" -noubtmakefiles -manifest="C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealGame-Win64-Shipping.xml" -nohotreload -log="C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealGame-Win64-Shipping.txt"
+Log file: C:\Users\User\AppData\Roaming\Unreal Engine\AutomationTool\Logs\C+Program+Files+Epic+Games+UE_5.8\UBA-UnrealGame-Win64-Shipping.txt
+Determining max actions to execute in parallel (16 physical cores, 24 logical cores)
+  Executing up to 16 processes, one per physical core
+UbaServer - Listening on 0.0.0.0:1345
+Creating makefile for UnrealGame (no existing makefile)
+Writing manifest to C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Saved\Manifest-UnrealGame-Win64-Shipping.xml
+Building UnrealGame...
+===== Toolchain Information =====
+Using ISPC compiler (C:\Program Files\Epic Games\UE_5.8\Engine\Source\ThirdParty\Intel\ISPC\bin\Windows\ispc.exe)
+  Intel(r) Implicit SPMD Program Compiler (Intel(r) ISPC), 1.24.0 (build commit  @ 20250404, LLVM 18.1.2)
+Using Visual Studio 14.44.35224 toolchain (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207) and Windows 10.0.26100.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[Adaptive Build] Excluded from HAUSBridge unity file: HAUSBridgeModule.cpp, HAUSBuildingActor.cpp, HAUSFileWatcher.cpp, HAUSMaterialMapper.cpp, HAUSMeshBuilder.cpp, HAUSModelParser.cpp
+=================================
+Using Unreal Build Accelerator local executor to run 7 action(s)
+  CPU 16 physical cores, 24 logical cores
+  Memory 63.83 GB physical, 26.83 GB/63.83 GB committed
+  UBA Storage capacity 40 GB
+[1/7] Compile [x64] HAUSFileWatcher.cpp
+[2/7] Compile [x64] HAUSBridgeModule.cpp
+[3/7] Compile [x64] Module.HAUSBridge.cpp
+[4/7] Compile [x64] HAUSModelParser.cpp
+[5/7] Compile [x64] HAUSMeshBuilder.cpp
+[6/7] Compile [x64] HAUSMaterialMapper.cpp
+[7/7] Compile [x64] HAUSBuildingActor.cpp
+
+Total time in Unreal Build Accelerator local executor: 6.99 seconds
+Output binary: C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealGame-Win64-Shipping.exe
+
+Result: Succeeded
+Total execution time: 8.62 seconds
+Trace written to file C:\Users\User\AppData\Local\UnrealBuildTool\Trace.uba with size 6.5kb
+Took 8.81s to run dotnet.exe, ExitCode=0
+Reading filter rules from C:\Users\User\repos\haus-bridge\Intermediate\Build\HostProject\Plugins\HAUSBridge\Config\FilterPlugin.ini
+Loading FilterPluginWin64.ini
+BUILD SUCCESSFUL
+AutomationTool executed for 0h 1m 12s
+AutomationTool exiting with ExitCode=0 (Success)

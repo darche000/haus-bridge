@@ -3,13 +3,12 @@
 #include "DesktopPlatformModule.h"
 #include "Editor.h"
 #include "Engine/World.h"
-#include "Engine/EngineTypes.h"
+#include "EngineUtils.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/Separator.h"
+#include "Widgets/Layout/SSeparator.h"
 #include "Styling/AppStyle.h"
-#include "Kismet/GameplayStatics.h"
 
 #define LOCTEXT_NAMESPACE "SHAUSImportPanel"
 
@@ -139,17 +138,17 @@ FReply SHAUSImportPanel::OnBrowseClicked()
     IDesktopPlatform* DesktopPlatform = FDesktopPlatformModule::Get();
     if (!DesktopPlatform) return FReply::Unhandled();
 
-    TArray<FString> OutFolders;
+    FString OutFolder;
     DesktopPlatform->OpenDirectoryDialog(
         nullptr,
         TEXT("Select HAUS Project Output Directory"),
         SelectedPath,
-        OutFolders
+        OutFolder
     );
 
-    if (OutFolders.Num() > 0)
+    if (!OutFolder.IsEmpty())
     {
-        SelectedPath = OutFolders[0];
+        SelectedPath = OutFolder;
         PathTextBox->SetText(FText::FromString(SelectedPath));
     }
 

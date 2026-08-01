@@ -4,69 +4,72 @@
 
 ## What it does
 
-Reads HAUS's `model.json` and `layout.json` → creates Unreal static meshes with proper materials and metadata. Supports hot-reload when HAUS re-solves.
+Reads HAUS's native `model.json` → creates Unreal static meshes with proper materials and metadata. Supports hot-reload when HAUS re-solves.
 
 ```
-HAUS solve → model.json → HAUSBridge → UStaticMesh actors with materials + metadata
+HAUS solve → model.json → HAUSBridge → 1000+ UStaticMesh actors with materials + metadata
 ```
 
 ## Setup
 
-1. Copy this plugin to your UE project's `Plugins/` folder, or add to Engine plugins
+1. Copy this plugin to your UE project's `Plugins/` folder
 2. Enable **HAUSBridge** in Edit → Plugins
-3. Open the HAUS panel: Window → HAUS Import
+3. Open: Window → HAUS Import
 
 ## Usage
 
-### From the Editor Panel
-1. Set the **HAUS Project Path** to your project's `out/` directory (containing `model.json`)
-2. Click **Import** — meshes spawn in the world with correct materials and metadata
-3. Toggle **Auto-Reload** to watch for changes when you re-solve
+### Editor Panel
+1. Set **HAUS Project Path** to your project's `out/` directory
+2. Click **Import** — meshes spawn with correct materials
+3. Toggle **Auto-Reload** to watch for changes
 
-### From Blueprint
-- `HAUSBuildingActor` is spawnable from Blueprints
-- Call `ImportFromPath(FString Path)` to load a model
-- Metadata available via `GetHAUSTags()` on each mesh component
+### Blueprint
+- `AHAUSBuildingActor` is spawnable
+- `ImportFromPath(FString)` / `Reimport()` / `SetAutoReload(bool)`
+- `GetComponentsByLayer("structure.steel.column")` — filter by layer
+- Component tags: `partID`, `layer=...`, `role=...`, `material=...`, `profile=...`
 
 ### Material Mapping
-| HAUS Material | UE Material |
-|---|---|
-| Steel_UB, Steel_UC, Steel_PFC | M_HAUS_Steel |
-| Concrete_Slab, Concrete_Footing | M_HAUS_Concrete |
-| Timber_Frame, Timber_Cladding | M_HAUS_Timber |
-| Glass_Clear, Glass_Obscure | M_HAUS_Glass |
-| Plaster_Board | M_HAUS_Plaster |
+HAUS materials are keyed by type. The plugin auto-maps:
+| HAUS Key | Description | UE Appearance |
+|---|---|---|
+| `steel.structural` | Hot-dip galvanised steel | Dark metallic grey |
+| `steel.sheet` | Colorbond sheet | Dark grey |
+| `steel.light` | Light gauge framing | Light grey |
+| `concrete.slab` | Reinforced concrete N25 | Warm grey |
+| `timber.lining` | Timber joinery | Warm brown |
+| `plywood.structural` | Structural plywood | Tan |
+| `glass` | Double glazed IGU | Translucent blue |
+| `plasterboard` | 13mm plasterboard | Off-white |
+| `insulation.batt` | Glasswool batt | Yellow-beige |
+| `blockwork` | Reinforced blockwork | Grey |
 
-### glTF Fallback
-For complex models, use the CLI tool to convert model.json → .glb, then import via UE's glTF importer:
+All colours come directly from HAUS's `materials` dict (hex values).
 
-```bash
-cd tools/gltf-export
-npm install
-node convert.mjs path/to/model.json output.glb
-```
+## model.json Schema
+
+HAUS outputs its own format (NOT Three.js). Key sections:
+- `parts[]` — geometry: flat position arrays (mm, Z-up), triangle indices, edge lines
+- `materials{}` — keyed by ID, hex colour, transparency flag
+- `spaces[]` — rooms with 2D footprint, FFL, ceiling height
+- `openings[]` — doors/windows with centre, normal, dimensions
+- `levels[]` — floor levels with FFL and ceiling height
+- `parts[].meta` — steel profile, length, mass, family, standard
+
+## Coordinate Conversion
+
+HAUS uses **mm, Z-up**. Unreal uses **cm, Z-up**. The builder scales by 0.1 (mm → cm). Axes are the same — no Y/Z swap needed.
 
 ## Architecture
 
 ```
 Source/
 ├─ HAUSBridge/              Runtime module
-│  ├─ HAUSModelParser.h     JSON → FHAUSModelData
-│  ├─ HAUSMeshBuilder.h     FHAUSModelData → UStaticMesh
-│  ├─ HAUSMaterialMapper.h  HAUS material names → UE materials
+│  ├─ HAUSModelParser.h     JSON → FHAUSModelData (parts, materials, spaces, openings)
+│  ├─ HAUSMeshBuilder.h     Parts → UStaticMesh (mm→cm, flat normals, planar UVs)
+│  ├─ HAUSMaterialMapper.h  Material keys → UE material instances
 │  ├─ HAUSFileWatcher.h     Directory watcher for hot-reload
-│  └─ HAUSBuildingActor.h   Root actor holding all meshes
+│  └─ HAUSBuildingActor.h   Root actor, 1000+ mesh components
 ├─ HAUSBridgeEditor/        Editor module
 │  └─ HAUSImportPanel.h     Slate UI panel
 ```
-
-## model.json Schema
-
-HAUS outputs Three.js-compatible JSON. The parser handles:
-- `geometries[]` — BufferGeometry with position/normal attributes and index
-- `materials[]` — MeshStandardMaterial with color, metalness, roughness
-- `object` — Scene graph with Mesh nodes and `userData` metadata
-
-## Coordinate Conversion
-
-Three.js is Y-up, Unreal is Z-up. The parser swaps Y↔Z and scales from metres to centimetres (Unreal's default unit).

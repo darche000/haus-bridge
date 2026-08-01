@@ -16,7 +16,9 @@ public class HAUSBridgeEditor : ModuleRules
             "LevelEditor",
             "HAUSBridge",
             "PropertyEditor",
-            "AssetTools"
+            "AssetTools",
+            "ToolMenus",
+            "ToolWidgets"
         });
 
         PrivateDependencyModuleNames.AddRange(new string[] {

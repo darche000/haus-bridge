@@ -1,10 +1,11 @@
 #include "HAUSBuildingActor.h"
 #include "HAUSMeshBuilder.h"
 #include "HAUSMaterialMapper.h"
-#include "HAUSFileWatcher.h"
-#include "Components/StaticMeshComponent.h"
+#include "Misc/Paths.h"
+#include "Async/Async.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/SceneComponent.h"
-#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 AHAUSBuildingActor::AHAUSBuildingActor()
 {
@@ -13,44 +14,28 @@ AHAUSBuildingActor::AHAUSBuildingActor()
 
     RootSceneComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     RootComponent = RootSceneComponent;
-
-    FileWatcher = MakeUnique<FHAUSFileWatcher>();
 }
 
 void AHAUSBuildingActor::BeginPlay()
 {
     Super::BeginPlay();
-
     FHAUSMaterialMapper::InitDefaults();
 
-    if (bAutoReload && !CurrentProjectPath.IsEmpty())
-    {
-        SetAutoReload(true);
-    }
-
     if (!CurrentProjectPath.IsEmpty())
-    {
         ImportFromPath(CurrentProjectPath);
-    }
 }
 
 void AHAUSBuildingActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    if (FileWatcher)
-    {
-        FileWatcher->StopWatching();
-    }
+    FileWatcher.StopWatching();
     Super::EndPlay(EndPlayReason);
 }
 
 void AHAUSBuildingActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
-
-    if (bAutoReload && FileWatcher)
-    {
-        FileWatcher->PollForChanges();
-    }
+    if (bAutoReload)
+        FileWatcher.PollForChanges();
 }
 
 bool AHAUSBuildingActor::ImportFromPath(const FString& ProjectPath)
@@ -67,9 +52,13 @@ bool AHAUSBuildingActor::ImportFromPath(const FString& ProjectPath)
 
     BuildScene(Model);
 
-    if (bAutoReload && FileWatcher)
+    if (bAutoReload)
     {
-        FileWatcher->StartWatching(ProjectPath);
+        FileWatcher.StartWatching(ProjectPath);
+        FileWatcher.OnModelChanged.BindLambda([this]()
+        {
+            AsyncTask(ENamedThreads::GameThread, [this]() { Reimport(); });
+        });
     }
 
     UE_LOG(LogTemp, Log, TEXT("HAUS: Imported %d mesh components from %s"), MeshComponents.Num(), *ProjectPath);
@@ -78,135 +67,83 @@ bool AHAUSBuildingActor::ImportFromPath(const FString& ProjectPath)
 
 bool AHAUSBuildingActor::Reimport()
 {
-    if (CurrentProjectPath.IsEmpty())
-    {
-        UE_LOG(LogTemp, Warning, TEXT("HAUS: No project path set"));
-        return false;
-    }
+    if (CurrentProjectPath.IsEmpty()) return false;
     return ImportFromPath(CurrentProjectPath);
 }
 
 void AHAUSBuildingActor::SetAutoReload(bool bEnable)
 {
     bAutoReload = bEnable;
-    if (bEnable && !CurrentProjectPath.IsEmpty() && FileWatcher)
+    if (bEnable && !CurrentProjectPath.IsEmpty())
     {
-        FileWatcher->StartWatching(CurrentProjectPath);
-        FileWatcher->OnModelChanged.BindLambda([this]()
+        FileWatcher.StartWatching(CurrentProjectPath);
+        FileWatcher.OnModelChanged.BindLambda([this]()
         {
-            AsyncTask(ENamedThreads::GameThread, [this]()
-            {
-                Reimport();
-            });
+            AsyncTask(ENamedThreads::GameThread, [this]() { Reimport(); });
         });
     }
-    else if (FileWatcher)
+    else
     {
-        FileWatcher->StopWatching();
+        FileWatcher.StopWatching();
     }
-}
-
-TArray<FString> AHAUSBuildingActor::GetHAUSTags(UStaticMeshComponent* Component) const
-{
-    TArray<FString> Tags;
-    if (Component)
-    {
-        Tags = Component->ComponentTags;
-    }
-    return Tags;
 }
 
 void AHAUSBuildingActor::ClearMeshes()
 {
-    for (UStaticMeshComponent* Comp : MeshComponents)
+    for (UProceduralMeshComponent* Comp : MeshComponents)
     {
-        if (Comp)
-        {
-            Comp->DestroyComponent();
-        }
+        if (Comp) Comp->DestroyComponent();
     }
     MeshComponents.Empty();
-    ComponentMetadata.Empty();
+    FHAUSMaterialMapper::ClearCache();
 }
 
 void AHAUSBuildingActor::BuildScene(const FHAUSModelData& Model)
 {
     ClearMeshes();
 
-    TMap<FString, UStaticMesh*> MeshMap = FHAUSMeshBuilder::BuildAllMeshes(Model, this);
-
+    // Build material lookup
     TMap<FString, const FHAUSMaterialData*> MatMap;
     for (const FHAUSMaterialData& Mat : Model.Materials)
+        MatMap.Add(Mat.Key, &Mat);
+
+    MeshComponents.Reserve(Model.Parts.Num());
+
+    for (int32 i = 0; i < Model.Parts.Num(); ++i)
     {
-        MatMap.Add(Mat.UUID, &Mat);
-    }
+        const FHAUSPartData& Part = Model.Parts[i];
 
-    // Walk scene graph and create components
-    TQueue<TPair<FHAUSMeshNode, USceneComponent*>> NodeQueue;
-    NodeQueue.Enqueue(TPair<FHAUSMeshNode, USceneComponent*>(Model.Root, RootSceneComponent));
+        if (Part.Positions.Num() == 0 || Part.Indices.Num() == 0)
+            continue;
 
-    while (!NodeQueue.IsEmpty())
-    {
-        TPair<FHAUSMeshNode, USceneComponent*> Current;
-        NodeQueue.Dequeue(Current);
+        FString CompName = FString::Printf(TEXT("HAUS_%s"), *Part.ID.Replace(TEXT("-"), TEXT("_")));
+        UProceduralMeshComponent* Comp = NewObject<UProceduralMeshComponent>(this, FName(*CompName));
+        Comp->SetupAttachment(RootSceneComponent);
+        Comp->RegisterComponent();
 
-        const FHAUSMeshNode& Node = Current.Key;
-        USceneComponent* Parent = Current.Value;
+        // Apply geometry
+        FHAUSMeshBuilder::ApplyToMeshComponent(Comp, Part, this);
 
-        UStaticMeshComponent* ThisComp = nullptr;
-
-        if (!Node.GeometryUUID.IsEmpty())
+        // Apply material
+        const FHAUSMaterialData** MatPtr = MatMap.Find(Part.MaterialKey);
+        if (MatPtr && *MatPtr)
         {
-            UStaticMesh** MeshPtr = MeshMap.Find(Node.Name);
-            if (MeshPtr && *MeshPtr)
-            {
-                ThisComp = CreateMeshComponent(Node, *MeshPtr, Parent);
-                if (ThisComp)
-                {
-                    if (const FHAUSMaterialData** MatPtr = MatMap.Find(Node.MaterialUUID))
-                    {
-                        UMaterialInstanceDynamic* MatInst = FHAUSMaterialMapper::GetOrCreateMaterial(**MatPtr, this);
-                        if (MatInst)
-                        {
-                            ThisComp->SetMaterial(0, MatInst);
-                        }
-                    }
-                }
-            }
+            UMaterialInstanceDynamic* MatInst = FHAUSMaterialMapper::GetOrCreateMaterial(**MatPtr, this);
+            if (MatInst) Comp->SetMaterial(0, MatInst);
         }
 
-        USceneComponent* ParentForChildren = ThisComp ? static_cast<USceneComponent*>(ThisComp) : Parent;
+        // Metadata tags
+        Comp->ComponentTags.Add(FName(*Part.ID));
+        Comp->ComponentTags.Add(FName(*FString::Printf(TEXT("layer=%s"), *Part.Layer)));
+        Comp->ComponentTags.Add(FName(*FString::Printf(TEXT("role=%s"), *Part.Role)));
+        Comp->ComponentTags.Add(FName(*FString::Printf(TEXT("material=%s"), *Part.MaterialKey)));
 
-        for (const FHAUSMeshNode& Child : Node.Children)
-        {
-            NodeQueue.Enqueue(TPair<FHAUSMeshNode, USceneComponent*>(Child, ParentForChildren));
-        }
+        if (!Part.Profile.IsEmpty())
+            Comp->ComponentTags.Add(FName(*FString::Printf(TEXT("profile=%s"), *Part.Profile)));
+
+        MeshComponents.Add(Comp);
     }
-}
 
-UStaticMeshComponent* AHAUSBuildingActor::CreateMeshComponent(const FHAUSMeshNode& Node, UStaticMesh* Mesh, USceneComponent* Parent)
-{
-    FString CompName = FString::Printf(TEXT("HAUS_%s"), *Node.Name.Replace(TEXT(" "), TEXT("_")));
-    UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this, FName(*CompName));
-    Comp->SetStaticMesh(Mesh);
-    Comp->SetRelativeTransform(Node.Transform);
-    Comp->SetupAttachment(Parent);
-    Comp->RegisterComponent();
-
-    ApplyMetadata(Comp, Node);
-    MeshComponents.Add(Comp);
-    return Comp;
-}
-
-void AHAUSBuildingActor::ApplyMetadata(UStaticMeshComponent* Comp, const FHAUSMeshNode& Node)
-{
-    if (!Comp) return;
-
-    Comp->ComponentTags.Add(FName(*Node.Name));
-
-    for (const auto& Pair : Node.UserData)
-    {
-        FString Tag = FString::Printf(TEXT("%s=%s"), *Pair.Key, *Pair.Value);
-        Comp->ComponentTags.Add(FName(*Tag));
-    }
+    UE_LOG(LogTemp, Log, TEXT("HAUS: Created %d mesh components from %d parts"),
+        MeshComponents.Num(), Model.Parts.Num());
 }

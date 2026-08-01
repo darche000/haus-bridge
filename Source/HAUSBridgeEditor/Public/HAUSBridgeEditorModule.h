@@ -3,9 +3,6 @@
 #include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 
-class FToolBarBuilder;
-class FMenuBuilder;
-
 class FHAUSBridgeEditorModule : public IModuleInterface
 {
 public:
@@ -16,5 +13,6 @@ public:
 
 private:
     void RegisterMenus();
+    TSharedRef<class SDockTab> SpawnHAUSTab(const class FSpawnTabArgs& Args);
     TSharedPtr<class FUICommandList> PluginCommands;
 };

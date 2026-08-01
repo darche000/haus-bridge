@@ -1,0 +1,12 @@
+{
+	"OutputFiles": [
+		"Module.HAUSBridge.cpp.obj",
+		"HAUSBridgeModule.cpp.obj",
+		"HAUSBuildingActor.cpp.obj",
+		"HAUSFileWatcher.cpp.obj",
+		"HAUSMaterialMapper.cpp.obj",
+		"HAUSMeshBuilder.cpp.obj",
+		"HAUSModelParser.cpp.obj"
+	],
+	"ToolChainVersion": "14.44.35224"
+}

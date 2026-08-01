@@ -1,4 +1,4 @@
-// Maps HAUS material names to UE material instances
+// Maps HAUS material keys to UE material instances
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,17 +10,17 @@ class UMaterialInstanceDynamic;
 class HAUSBRIDGE_API FHAUSMaterialMapper
 {
 public:
-    /** Get or create a UE material matching this HAUS material */
+    /** Get or create a UE material for this HAUS material */
     static UMaterialInstanceDynamic* GetOrCreateMaterial(const FHAUSMaterialData& HMat, UObject* Outer);
-
-    /** Map a HAUS material name to a base material asset path */
-    static FString GetBaseMaterialPath(const FString& HAUSName);
 
     /** Initialize default materials (call once on module startup) */
     static void InitDefaults();
 
+    /** Clear cache (for reimport) */
+    static void ClearCache();
+
 private:
     static TMap<FString, UMaterialInstanceDynamic*> MaterialCache;
-    static TMap<FString, FLinearColor> DefaultColors;
     static UMaterialInterface* BaseMaterial;
+    static UMaterialInterface* GlassMaterial;
 };

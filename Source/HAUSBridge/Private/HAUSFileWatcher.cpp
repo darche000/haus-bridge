@@ -1,6 +1,7 @@
 #include "HAUSFileWatcher.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/Paths.h"
+#include "Misc/DateTime.h"
 
 FHAUSFileWatcher::FHAUSFileWatcher()
     : LastModified(FDateTime::MinValue())
@@ -19,8 +20,8 @@ void FHAUSFileWatcher::StartWatching(const FString& Directory)
     ModelPath = FPaths::Combine(Directory, TEXT("model.json"));
     bWatching = true;
 
-    FDateTime ModTime;
-    if (FPlatformFileManager::Get().GetPlatformFile().GetTimeStamp(*ModelPath, ModTime))
+    FDateTime ModTime = FPlatformFileManager::Get().GetPlatformFile().GetTimeStamp(*ModelPath);
+    if (ModTime != FDateTime::MinValue())
     {
         LastModified = ModTime;
     }
@@ -38,8 +39,8 @@ bool FHAUSFileWatcher::PollForChanges()
     if (!bWatching || ModelPath.IsEmpty())
         return false;
 
-    FDateTime ModTime;
-    if (!FPlatformFileManager::Get().GetPlatformFile().GetTimeStamp(*ModelPath, ModTime))
+    FDateTime ModTime = FPlatformFileManager::Get().GetPlatformFile().GetTimeStamp(*ModelPath);
+    if (ModTime == FDateTime::MinValue())
         return false;
 
     if (ModTime > LastModified)

@@ -1,18 +1,20 @@
-// Builds UStaticMesh from HAUS geometry data
+// Builds procedural mesh sections from HAUS part data
 #pragma once
 
 #include "CoreMinimal.h"
 #include "HAUSModelParser.h"
 
+class UProceduralMeshComponent;
+
 class HAUSBRIDGE_API FHAUSMeshBuilder
 {
 public:
-    /** Create a UStaticMesh from HAUS geometry. Returns nullptr on failure. */
-    static UStaticMesh* BuildMesh(const FHAUSGeometryData& Geometry, UObject* Outer, const FString& Name);
+    /** Scale factor: HAUS mm → Unreal cm */
+    static constexpr double HAUS_TO_UE = 0.1;
 
-    /** Create all meshes from a full model and return them keyed by node name */
-    static TMap<FString, UStaticMesh*> BuildAllMeshes(const FHAUSModelData& Model, UObject* Outer);
+    /** Apply a HAUS part's geometry to a procedural mesh component */
+    static void ApplyToMeshComponent(UProceduralMeshComponent* PMC, const FHAUSPartData& Part, UObject* Outer);
 
-private:
-    static void ApplyGeometryToFMesh(FMeshDescription& MeshDesc, const FHAUSGeometryData& Geo);
+    /** Convert HAUS position (mm) to Unreal position (cm) */
+    static FVector HAUStoUE(const FVector& HausPos);
 };
