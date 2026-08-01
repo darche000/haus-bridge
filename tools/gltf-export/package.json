@@ -1,0 +1,13 @@
+{
+  "name": "haus-gltf-export",
+  "version": "0.1.0",
+  "description": "Convert HAUS model.json to glTF/GLB for Unreal import",
+  "type": "module",
+  "main": "convert.mjs",
+  "scripts": {
+    "convert": "node convert.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

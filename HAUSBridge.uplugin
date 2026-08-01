@@ -1,0 +1,25 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "HAUS Bridge",
+  "Description": "Import parametric models from HAUS architecture engine into Unreal Engine",
+  "Category": "Architecture",
+  "CreatedBy": "Darche / Wenti Labs",
+  "DocsURL": "https://github.com/darche000/haus",
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "Modules": [
+    {
+      "Name": "HAUSBridge",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    },
+    {
+      "Name": "HAUSBridgeEditor",
+      "Type": "Editor",
+      "LoadingPhase": "PostEngineInit"
+    }
+  ]
+}
